@@ -3,6 +3,7 @@ const app = express();
 const port = 3000;
 const cors = require("cors");
 require('dotenv').config()
+const stripe = require("stripe")(process.env.stripe_sk)
 
 app.use(cors())
 app.use(express.json())
@@ -37,24 +38,46 @@ async function run() {
         })
 
         //Add meal
-        app.post("/addMeal", async(req, res) => {
-            try{
+        app.post("/addMeal", async (req, res) => {
+            try {
                 const mealData = req.body;
                 const response = await allMeals.insertOne(mealData);
                 res.send(response)
-            } catch(err) {
+            } catch (err) {
                 res.send(err)
             }
         })
 
-        app.get("/tabMeals/:tabText", async(req, res) => {
-            const {tabText} = req.params;
-            try{
-                const data = await allMeals.find({"category": tabText.toLowerCase()}).limit(3).toArray();
-                res.send(data)
+        //tab meals
+        app.get("/tabMeals/:tabText", async (req, res) => {
+            const { tabText } = req.params;
+            try {
+                if (tabText !== "All Meals") {
+                    const data = await allMeals.find({ "category": tabText.toLowerCase() }).limit(3).toArray();
+                    res.send(data)
+                } else {
+                    const data = await allMeals.find().toArray();
+                    res.send(data)
+                }
             } catch (err) {
                 res.send(err)
             }
+        })
+
+        //payment
+        app.post("/create-payment-intent", async (req, res) => {
+            const {amount} = req.body;
+            try {
+                const paymentIntent = await stripe.paymentIntents.create({
+                    amount: Math.round(amount * 100),
+                    currency: "usd",
+                });
+                res.send({ clientSecret: paymentIntent.client_secret });
+            }
+            catch(err) {
+                res.send(err)
+            }
+            
         })
 
     } finally {

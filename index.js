@@ -4,12 +4,14 @@ const port = 3000;
 const cors = require("cors");
 require('dotenv').config()
 const stripe = require("stripe")(process.env.stripe_sk)
+const { calculateRating } = require('./calculateRating');
 
 app.use(cors())
 app.use(express.json())
 
 
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
+
 const uri = `mongodb+srv://${process.env.db_username}:${process.env.db_password}@cluster0.i3f01xk.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
@@ -32,6 +34,8 @@ async function run() {
         //DB
         const db = client.db("campusCuisine")
         const allMeals = db.collection("allMeals")
+        const allReviews = db.collection("allReviews")
+        const likedMealUsers = db.collection("likedMealUsers")
 
         app.get("/", (req, res) => {
             res.send("let tripti cook")
@@ -66,7 +70,7 @@ async function run() {
 
         //payment
         app.post("/create-payment-intent", async (req, res) => {
-            const {amount} = req.body;
+            const { amount } = req.body;
             try {
                 const paymentIntent = await stripe.paymentIntents.create({
                     amount: Math.round(amount * 100),
@@ -74,11 +78,114 @@ async function run() {
                 });
                 res.send({ clientSecret: paymentIntent.client_secret });
             }
-            catch(err) {
+            catch (err) {
                 res.send(err)
             }
-            
+
         })
+
+        //All meals
+        app.post("/allMeals", async (req, res) => {
+            const filterObj = req.body;
+
+            // If no filters applied, return all
+            if (!filterObj.filterApplied) {
+                const data = await allMeals.find().toArray();
+                return res.send(data);
+            }
+
+            // Step 1: Build dynamic query
+            const query = {};
+
+            // Handle price filtering
+            if (filterObj.min !== null || filterObj.max !== null) {
+                query.price = {};
+                if (filterObj.min !== null) {
+                    query.price.$gte = filterObj.min;
+                }
+                if (filterObj.max !== null) {
+                    query.price.$lte = filterObj.max;
+                }
+            }
+
+            // Get meals from MongoDB
+            let data = await allMeals.find(query).toArray();
+
+            // Step 2: Category filtering
+            const selectedCategories = Object.keys(filterObj.categoryChecked).filter(
+                cat => filterObj.categoryChecked[cat]
+            );
+            if (selectedCategories.length > 0) {
+                data = data.filter(meal => selectedCategories.includes(meal.category));
+            }
+
+            // Step 3: Search text filtering
+            if (filterObj.searchText && filterObj.searchText.trim() !== "") {
+                const keywords = filterObj.searchText.toLowerCase().split(" ");
+                data = data.filter(meal => {
+                    const title = meal.title.toLowerCase();
+                    return keywords.some(word => title.includes(word));
+                });
+            }
+
+            res.send(data);
+        });
+
+        //single meal
+        app.get("/meal/:id", async (req, res) => {
+            const id = req.params.id;
+
+            const data = await allMeals.findOne({ _id: new ObjectId(id) })
+            res.send(data)
+        })
+
+        //increase like count
+        app.patch("/meal/like", async (req, res) => {
+            const {email, id} = req.query;
+
+            await allMeals.updateOne(
+                {
+                    _id: new ObjectId(id)
+                },
+                {
+                    $inc: {like: 1}
+                }
+            )
+
+            const mealData = await allMeals.findOne({ _id: new ObjectId(id) })
+            const updatedArr = [...mealData.likedUsers, email]
+
+            const data = await allMeals.updateOne(
+                {_id: new ObjectId(id)},
+                {$set: {
+                    likedUsers: updatedArr
+                }}
+            )
+
+            res.send(data)
+        })
+
+        //add review
+        app.post("/review", async (req, res) => {
+            const review = req.body;
+            const mealId = review.mealId;
+            const data = await allReviews.insertOne(review)
+            const rating = await calculateRating(mealId)
+            await allMeals.updateOne(
+                {_id: new ObjectId(mealId)},
+                {$set:{rating}}
+            )
+            res.send(data)
+        })
+
+        //get review
+        app.get("/reviews/:mealId", async (req, res) => {
+            const mealId = req.params.mealId;
+            
+            const data = await allReviews.find({mealId}).toArray()
+            res.send(data)
+        })
+
 
     } finally {
         // Ensures that the client will close when you finish/error

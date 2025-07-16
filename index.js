@@ -34,8 +34,10 @@ async function run() {
         //DB
         const db = client.db("campusCuisine")
         const allMeals = db.collection("allMeals")
+        const users = db.collection("users")
         const allReviews = db.collection("allReviews")
         const likedMealUsers = db.collection("likedMealUsers")
+        const mealRequest = db.collection("mealRequest")
 
         app.get("/", (req, res) => {
             res.send("let tripti cook")
@@ -141,14 +143,14 @@ async function run() {
 
         //increase like count
         app.patch("/meal/like", async (req, res) => {
-            const {email, id} = req.query;
+            const { email, id } = req.query;
 
             await allMeals.updateOne(
                 {
                     _id: new ObjectId(id)
                 },
                 {
-                    $inc: {like: 1}
+                    $inc: { like: 1 }
                 }
             )
 
@@ -156,10 +158,12 @@ async function run() {
             const updatedArr = [...mealData.likedUsers, email]
 
             const data = await allMeals.updateOne(
-                {_id: new ObjectId(id)},
-                {$set: {
-                    likedUsers: updatedArr
-                }}
+                { _id: new ObjectId(id) },
+                {
+                    $set: {
+                        likedUsers: updatedArr
+                    }
+                }
             )
 
             res.send(data)
@@ -172,8 +176,8 @@ async function run() {
             const data = await allReviews.insertOne(review)
             const rating = await calculateRating(mealId)
             await allMeals.updateOne(
-                {_id: new ObjectId(mealId)},
-                {$set:{rating}}
+                { _id: new ObjectId(mealId) },
+                { $set: { rating } }
             )
             res.send(data)
         })
@@ -181,9 +185,54 @@ async function run() {
         //get review
         app.get("/reviews/:mealId", async (req, res) => {
             const mealId = req.params.mealId;
-            
-            const data = await allReviews.find({mealId}).toArray()
+
+            const data = await allReviews.find({ mealId }).toArray()
             res.send(data)
+        })
+
+        //create user
+        app.post("/createUser", async (req, res) => {
+            const user = req.body;
+            const data = await users.insertOne(user)
+
+        })
+
+        //update badge
+        app.patch("/updateBadge", async (req, res) => {
+            const { badge, email } = req.query;
+
+            await users.updateOne(
+                { email },
+                { $set: { badge } }
+            )
+
+        })
+
+        //get user
+        app.get("/getUser", async (req, res) => {
+            const email = req.query.email;
+            const data = await users.findOne({ email })
+            res.send(data)
+        })
+
+        //store meal request
+        app.post("/mealRequest", async (req, res) => {
+            const mealReq = req.body;
+            const data = await mealRequest.insertOne(mealReq)
+            res.send(data)
+        })
+
+        //get requested meal data
+        app.get("/get-reqested-meals/:email", async (req, res) => {
+            const email = req.params.email;
+            const mealRequests = await mealRequest.find({ userEmail: email }).toArray();
+            const allMealData = await Promise.all(
+                mealRequests.map(async (meal) => {
+                    return await allMeals.findOne({ _id: new ObjectId(meal.mealId) })
+                })
+            )
+
+            res.send(allMealData)
         })
 
 

@@ -38,6 +38,8 @@ async function run() {
         const allReviews = db.collection("allReviews")
         const likedMealUsers = db.collection("likedMealUsers")
         const mealRequest = db.collection("mealRequest")
+        const allUpcoming = db.collection("allUpcoming")
+        const paymentHistory = db.collection("paymentHistory")
 
         app.get("/", (req, res) => {
             res.send("let tripti cook")
@@ -332,6 +334,42 @@ async function run() {
         app.get("/get-meal-count/:email", async (req, res) => {
             const email = req.params.email;
             const data = (await allMeals.find({email}).toArray()).length
+            res.send(data)
+        })
+
+        //add upcoming
+        app.post("/addupcoming", async(req, res) => {
+            const meal = req.body;
+            const data = await allUpcoming.insertOne(meal);
+            res.send(data);
+        })
+
+        //get all upcoming
+        app.get("/getUpcoming", async(req, res) => {
+            const data = await allUpcoming.find().toArray();
+            res.send(data) 
+        })
+
+        //publish meal
+        app.post("/publish", async(req, res) => {
+            const meal = req.body;
+            await allUpcoming.deleteOne({_id: new ObjectId(meal._id)})
+            delete meal._id;
+            const data = await allMeals.insertOne(meal);
+            res.send(data)
+        })
+
+        //save payment history
+        app.post("/paymentHistory", async(req, res) => {
+            const history = req.body;
+            console.log(history)
+            const data = await paymentHistory.insertOne(history);
+        })
+
+        //get payment history
+        app.get("/paymentHistory/:email", async(req, res) => {
+            const email = req.params.email;
+            const data = await paymentHistory.find({email}).toArray()
             res.send(data)
         })
 

@@ -380,13 +380,56 @@ async function run() {
                 const data = await users.find().toArray()
                 res.send(data)
             } else {
-                const data = await users.findOne({[filter.type]: filter.text})
-                if(data) {
-                    res.send(data)
-                } else {
-                    res.send([])
-                }
+                const data = await users.find({[filter.type]: filter.text}).toArray()
+                console.log(data)
+                res.send(data)
             }
+        })
+
+        //make admin
+        app.patch("/makeAdmin/:email", async(req, res) => {
+            const email = req.params.email;
+            console.log(email)
+            const data = await users.updateOne({email}, {
+                $set: {role: "admin"}
+            })
+
+            res.send(data)
+        })
+
+
+        //increase like for upcoming meal
+        app.patch("/upcomingMeal/like", async (req, res) => {
+            const { email, id } = req.query;
+
+            await allUpcoming.updateOne(
+                {
+                    _id: new ObjectId(id)
+                },
+                {
+                    $inc: { like: 1 }
+                }
+            )
+
+            const mealData = await allUpcoming.findOne({ _id: new ObjectId(id) })
+            const updatedArr = [...mealData.likedUsers, email]
+
+            const data = await allUpcoming.updateOne(
+                { _id: new ObjectId(id) },
+                {
+                    $set: {
+                        likedUsers: updatedArr
+                    }
+                }
+            )
+            res.send(data)
+        })
+
+        //get one upcoming meal
+        app.get("/upcomingMeal/:id", async(req, res) => {
+            const id = req.params.id;
+            const data = await allUpcoming.findOne({_id: new ObjectId(id)})
+            res.send(data)
         })
 
     } finally {

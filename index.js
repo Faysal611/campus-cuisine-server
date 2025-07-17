@@ -328,6 +328,13 @@ async function run() {
             res.send(data)
         })
 
+        //get meal count
+        app.get("/get-meal-count/:email", async (req, res) => {
+            const email = req.params.email;
+            const data = (await allMeals.find({email}).toArray()).length
+            res.send(data)
+        })
+
     } finally {
         // Ensures that the client will close when you finish/error
         // await client.close();

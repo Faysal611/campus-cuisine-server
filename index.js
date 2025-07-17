@@ -373,6 +373,22 @@ async function run() {
             res.send(data)
         })
 
+        //get all users
+        app.post("/getUser", async(req, res) => {
+            const filter = req.body;
+            if(filter.text === "hi") {
+                const data = await users.find().toArray()
+                res.send(data)
+            } else {
+                const data = await users.findOne({[filter.type]: filter.text})
+                if(data) {
+                    res.send(data)
+                } else {
+                    res.send([])
+                }
+            }
+        })
+
     } finally {
         // Ensures that the client will close when you finish/error
         // await client.close();

@@ -262,7 +262,7 @@ async function run() {
             res.send(data)
         })
 
-        //get all review
+        //get all review by email
         app.get(`/allReviews/:email`, async(req, res) => {
             const email = req.params.email;
             const reviews = await allReviews.find({userEmail: email}).toArray();
@@ -291,6 +291,39 @@ async function run() {
                 $set: {
                     ...review
                 }
+            })
+            res.send(data)
+        })
+
+        //get all reviews
+        app.get("/allReviews", async(req, res) => {
+            const reviews = await allReviews.find().toArray();
+            const reviewsObj = await Promise.all(reviews.map( async (review) => {
+                const meal = await allMeals.findOne({ _id: new ObjectId(review.mealId) })
+                delete meal._id;
+                return {...review, ...meal}
+            }) )
+
+
+            res.send(reviewsObj)
+        })
+
+        //get all requested meal data
+        app.get("/requested-meals", async(req, res) => {
+            const allReq = await mealRequest.find().toArray();
+            const reqMealData = await Promise.all(allReq.map(async(req) => {
+                const mealData = await allMeals.findOne({_id: new ObjectId(req.mealId)})
+                return {req, mealData}
+            }))
+
+            res.send(reqMealData)
+        })
+
+        //change status of req meal
+        app.post("/change-status", async(req, res) => {
+            const {reqId} = req.body
+            const data = await mealRequest.updateOne({_id: new ObjectId(reqId)}, {
+                $set: { status: "delivered "}
             })
             res.send(data)
         })

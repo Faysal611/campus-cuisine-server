@@ -228,13 +228,72 @@ async function run() {
             const mealRequests = await mealRequest.find({ userEmail: email }).toArray();
             const allMealData = await Promise.all(
                 mealRequests.map(async (meal) => {
+                    if(meal.status === "served") return null;
                     return await allMeals.findOne({ _id: new ObjectId(meal.mealId) })
                 })
             )
-
-            res.send(allMealData)
+            const filteredMeals = allMealData.filter(Boolean);
+            res.send(filteredMeals)
         })
 
+        //delete requested
+        app.delete("/deleteReq/:mealId", async(req, res) => {
+            const mealId = req.params.mealId;
+            const data = await mealRequest.deleteOne({mealId})
+            res.send(data)
+        })
+
+        //get all meals sorted by likes and rating
+        app.get("/getSortedMeal/:type", async(req, res) => {
+            const type = req.params.type
+            if(type === "like") {
+                const data = await allMeals.find().sort({like: -1}).toArray();
+                res.send(data)
+            } else {
+                const data = await allMeals.find().sort({ rating: -1 }).toArray();
+                res.send(data)
+            }
+        })
+
+        //delete meal
+        app.delete(`/mealDelete/:mealId`, async (req, res) => {
+            const mealId = req.params.mealId;
+            const data = await allMeals.deleteOne({_id: new ObjectId(mealId)})
+            res.send(data)
+        })
+
+        //get all review
+        app.get(`/allReviews/:email`, async(req, res) => {
+            const email = req.params.email;
+            const reviews = await allReviews.find({userEmail: email}).toArray();
+            const reviewsObj = await Promise.all(
+                reviews.map(async(review) => {
+                    const meal = await allMeals.findOne({_id: new ObjectId(review.mealId)})
+                    delete meal._id;
+                    return {...review, ...meal}
+                })
+            )
+            res.send(reviewsObj)
+        })
+
+        //delete review
+        app.delete("/delete-review/:id", async (req, res) => {
+            const id = req.params.id;
+            const data = await allReviews.deleteOne({_id: new ObjectId(id)})
+            res.send(data)
+        })
+
+        //edit review
+        app.post("/edit-review/:id", async(req, res) => {
+            const review = req.body;
+            const reviewId = req.params.id;
+            const data = await allReviews.updateOne({_id: new ObjectId(reviewId)}, {
+                $set: {
+                    ...review
+                }
+            })
+            res.send(data)
+        })
 
     } finally {
         // Ensures that the client will close when you finish/error

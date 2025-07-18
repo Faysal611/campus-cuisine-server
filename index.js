@@ -91,31 +91,23 @@ async function run() {
         //All meals
         app.post("/allMeals", async (req, res) => {
             const filterObj = req.body;
+            const page = filterObj.page;
+            const limit = filterObj.limit;
+            let hasMore = true;
 
-            // If no filters applied, return all
-            if (!filterObj.filterApplied) {
-                const data = await allMeals.find().toArray();
-                return res.send(data);
-            }
-
-            // Step 1: Build dynamic query
             const query = {};
 
-            // Handle price filtering
+            // Price filtering
             if (filterObj.min !== null || filterObj.max !== null) {
                 query.price = {};
-                if (filterObj.min !== null) {
-                    query.price.$gte = filterObj.min;
-                }
-                if (filterObj.max !== null) {
-                    query.price.$lte = filterObj.max;
-                }
+                if (filterObj.min !== null) query.price.$gte = filterObj.min;
+                if (filterObj.max !== null) query.price.$lte = filterObj.max;
             }
 
-            // Get meals from MongoDB
+            // Get meals from DB with MongoDB query (initially, only price filter is applied here)
             let data = await allMeals.find(query).toArray();
 
-            // Step 2: Category filtering
+            // Category filtering (done in JS)
             const selectedCategories = Object.keys(filterObj.categoryChecked).filter(
                 cat => filterObj.categoryChecked[cat]
             );
@@ -123,7 +115,7 @@ async function run() {
                 data = data.filter(meal => selectedCategories.includes(meal.category));
             }
 
-            // Step 3: Search text filtering
+            // Search filtering (done in JS)
             if (filterObj.searchText && filterObj.searchText.trim() !== "") {
                 const keywords = filterObj.searchText.toLowerCase().split(" ");
                 data = data.filter(meal => {
@@ -132,8 +124,19 @@ async function run() {
                 });
             }
 
-            res.send(data);
+            // Paginate results manually
+            const start = (page - 1) * limit;
+            const end = page * limit;
+            const paginatedData = data.slice(start, end);
+
+            // Calculate hasMore
+            if (end >= data.length) {
+                hasMore = false;
+            }
+
+            res.send({ data: paginatedData, hasMore });
         });
+
 
         //single meal
         app.get("/meal/:id", async (req, res) => {

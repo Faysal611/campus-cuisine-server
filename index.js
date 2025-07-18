@@ -83,8 +83,10 @@ async function run() {
                 res.send({ clientSecret: paymentIntent.client_secret });
             }
             catch (err) {
-                res.send(err)
+                console.error("Stripe error:", err.message);
+                res.status(500).json({ error: err.message });
             }
+
 
         })
 
@@ -206,11 +208,11 @@ async function run() {
         app.patch("/updateBadge", async (req, res) => {
             const { badge, email } = req.query;
 
-            await users.updateOne(
+            const data =await users.updateOne(
                 { email },
                 { $set: { badge } }
             )
-
+            res.send(data)
         })
 
         //get user
@@ -365,8 +367,8 @@ async function run() {
         //save payment history
         app.post("/paymentHistory", async(req, res) => {
             const history = req.body;
-            console.log(history)
             const data = await paymentHistory.insertOne(history);
+            res.send(data)
         })
 
         //get payment history
@@ -384,7 +386,6 @@ async function run() {
                 res.send(data)
             } else {
                 const data = await users.find({[filter.type]: filter.text}).toArray()
-                console.log(data)
                 res.send(data)
             }
         })
@@ -392,7 +393,6 @@ async function run() {
         //make admin
         app.patch("/makeAdmin/:email", async(req, res) => {
             const email = req.params.email;
-            console.log(email)
             const data = await users.updateOne({email}, {
                 $set: {role: "admin"}
             })

@@ -1,12 +1,21 @@
+require('dotenv').config()
 const express = require("express");
 const app = express();
 const port = 3000;
 const cors = require("cors");
-require('dotenv').config()
 const stripe = require("stripe")(process.env.stripe_sk)
+// const serverless = require("serverless-http");
 const { calculateRating } = require('./calculateRating');
 
-app.use(cors())
+app.use(cors({
+    origin: [
+        "https://wonderful-mandazi-cdc2fe.netlify.app",
+
+    ],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true
+}));
 app.use(express.json())
 
 
@@ -26,10 +35,10 @@ const client = new MongoClient(uri, {
 async function run() {
     try {
         // Connect the client to the server	(optional starting in v4.7)
-        await client.connect();
+        // await client.connect();
         // Send a ping to confirm a successful connection
-        await client.db("admin").command({ ping: 1 });
-        console.log("Pinged your deployment. You successfully connected to MongoDB!");
+        // await client.db("admin").command({ ping: 1 });
+        // console.log("Pinged your deployment. You successfully connected to MongoDB!");
 
         //DB
         const db = client.db("campusCuisine")
@@ -83,7 +92,7 @@ async function run() {
                 res.send({ clientSecret: paymentIntent.client_secret });
             }
             catch (err) {
-                console.error("Stripe error:", err.message);
+                // console.error("Stripe error:", err.message);
                 res.status(500).json({ error: err.message });
             }
 
@@ -442,5 +451,5 @@ async function run() {
 }
 run().catch(console.dir);
 
-
+// module.exports.handler = serverless(app);
 app.listen(port)

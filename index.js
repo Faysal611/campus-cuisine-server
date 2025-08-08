@@ -10,7 +10,6 @@ const { calculateRating } = require('./calculateRating');
 app.use(cors({
     origin: [
         "https://wonderful-mandazi-cdc2fe.netlify.app",
-
     ],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
